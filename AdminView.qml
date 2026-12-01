@@ -370,7 +370,7 @@ Column {
       Label {
         visible: view.db.targets.year > 0
         readonly property string month: Model.monthKey(view.service ? view.service.today : Model.dateKey(new Date()))
-        text: "from the year, by work days after holidays: "
+        text: "what is left of the year, by work days after holidays: "
               + Model.fmtMoney(Model.monthTarget(view.db, month), view.currency) + " in "
               + Qt.formatDate(Model.parseKey(month + "-01"), "MMMM")
       }

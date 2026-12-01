@@ -101,12 +101,46 @@ test("month targets follow the year target and holidays", () => {
   assert.equal(Model.monthTarget(d, "2026-12"), 9000);
   d.targets.year = 120000;
   d.settings.holidayWeeks = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
-  // 251 working days in 2026: November has 21, December 13.
-  assert.ok(Math.abs(Model.monthTarget(d, "2026-11") - 120000 * 21 / 251) < 1e-6);
-  assert.ok(Math.abs(Model.monthTarget(d, "2026-12") - 120000 * 13 / 251) < 1e-6);
+  // 251 working days in 2026: January has 22, December 13.
+  assert.ok(Math.abs(Model.monthTarget(d, "2026-01") - 120000 * 22 / 251) < 1e-6);
+});
+
+test("a year on track keeps each month's share", () => {
+  const d = sample();
+  d.targets.year = 120000;
+  d.settings.holidayWeeks = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
+  // Earn exactly each month's target on its first day: every next month
+  // then asks its share of the year by work days, and they add up.
   let sum = 0;
-  for (let m = 1; m <= 12; m++) sum += Model.monthTarget(d, "2026-" + String(m).padStart(2, "0"));
-  assert.ok(Math.abs(sum - 120000) < 1e-6);
+  for (let m = 1; m <= 12; m++) {
+    const mk = "2026-" + String(m).padStart(2, "0");
+    const target = Model.monthTarget(d, mk);
+    const days = Model.workingDaysBetween(mk + "-01", Model.monthRange(mk)[1], d.settings.workDays, d.settings.holidayWeeks);
+    assert.ok(Math.abs(target - 120000 * days / 251) < 1, mk);   // bookings are whole minutes
+    Model.addMinutes(d, mk + "-01", "p1", target / 100 * 60);
+    sum += target;
+  }
+  assert.ok(Math.abs(sum - 120000) < 12);
+});
+
+test("a month target asks what is left of the year", () => {
+  const d = sample();
+  d.targets.year = 120000;
+  d.settings.holidayWeeks = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
+  // 110.000 earned up to November: December asks the 10.000 that's left,
+  // not its share of the year.
+  Model.addMinutes(d, "2026-03-10", "p1", 110000 / 100 * 60);
+  assert.ok(Math.abs(Model.monthTarget(d, "2026-12") - 10000) < 1e-6);
+  // November: the 10.000 left over its 21 and December's 13 work days.
+  assert.ok(Math.abs(Model.monthTarget(d, "2026-11") - 10000 * 21 / 34) < 1e-6);
+  // Income within the month itself doesn't move its target.
+  Model.addMinutes(d, "2026-12-01", "p1", 600);
+  assert.ok(Math.abs(Model.monthTarget(d, "2026-12") - 10000) < 1e-6);
+  // Ahead of the year target: nothing left to ask.
+  Model.addMinutes(d, "2026-04-01", "p1", 20000 / 100 * 60);
+  assert.equal(Model.monthTarget(d, "2026-12"), 0);
+  // January has nothing before it in the year: its plain share.
+  assert.ok(Math.abs(Model.monthTarget(d, "2026-01") - 120000 * 22 / 251) < 1e-6);
 });
 
 test("work hours", () => {

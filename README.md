@@ -73,10 +73,13 @@ else you type becomes a line in that day's notes.
   where you should be today and plain-language forecasts: where your pace
   ends up and what it takes per work day to reach the target. Below it a
   monthly chart and hours, income and budget use per customer and project.
-  With a year target, each month's target is its share of the year by work
+  With a year target, each month's target is what is still to earn of it
+  at the start of that month, spread over the rest of the year by work
   days, and holiday weeks set per month in Admin are left out: with two
   weeks off in December, December's target is lower and the year forecast
-  doesn't count on a full December. Without a year target, a fixed monthly
+  doesn't count on a full December. A month after a good one asks less,
+  after a slow one more. The chart shows each month's target over its bar,
+  and a dashed line for an average month (the year target / 12). Without a year target, a fixed monthly
   target applies. Only the part of today's work hours that has passed
   counts toward the pace, and less than a work day into a month there is no
   forecast yet, just what it takes per work day.

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import qs.Commons
 import qs.Ui
 import "Model.js" as Model
@@ -42,7 +43,17 @@ Column {
     }
     return out
   }
-  readonly property real chartMax: Math.max(mTarget, monthIncomes.reduce(function(m, x) { return Math.max(m, x.income) }, 0), 1)
+  // The chart's lines: an average month (the year target / 12, or the fixed
+  // monthly target), and with a year target each month's own target, from
+  // what was left of the year when it started: up after a slow month, down
+  // after a good one. Months to come show what they need as of now.
+  readonly property real avgTarget: yTarget > 0 ? yTarget / 12 : (Number(db.targets.month) || 0)
+  readonly property var monthNeeds: monthIncomes.map(function(x) {
+    return yTarget > 0 ? Model.monthTarget(db, x.month) : -1
+  })
+  readonly property bool showNeeds: monthNeeds.some(function(v) { return v >= 0 })
+  readonly property real chartMax: Math.max(avgTarget, monthNeeds.reduce(function(m, v) { return Math.max(m, v) }, 0),
+                                            monthIncomes.reduce(function(m, x) { return Math.max(m, x.income) }, 0), 1)
 
   readonly property int hoursW: Style.space(64)
   readonly property int incomeW: Style.space(90)
@@ -226,7 +237,8 @@ Column {
       font.pixelSize: Style.font.body
     }
 
-    // Income per month; the line is the monthly target. Click to open a month.
+    // Income per month, with an average month and each month's own target.
+    // Click to open a month.
     Item {
       id: chart
       width: parent.width
@@ -273,10 +285,10 @@ Column {
         }
       }
 
-      // Monthly target, dashed so it reads as a reference line, not a bar.
+      // An average month, dashed so it reads as a reference line, not a bar.
       Row {
-        visible: view.mTarget > 0
-        y: chart.plotH - chart.plotH * view.mTarget / view.chartMax
+        visible: view.avgTarget > 0
+        y: chart.plotH - chart.plotH * view.avgTarget / view.chartMax
         spacing: Style.space(4)
         opacity: 0.5
 
@@ -285,6 +297,37 @@ Column {
           delegate: Rectangle { width: Style.space(6); height: 1; color: view.panel.fg }
         }
       }
+
+      // Each month's own target, one line through the middle of the months.
+      Shape {
+        anchors.fill: parent
+        visible: view.showNeeds
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+          strokeColor: view.panel.accent
+          strokeWidth: 2
+          fillColor: "transparent"
+          capStyle: ShapePath.RoundCap
+          joinStyle: ShapePath.RoundJoin
+          PathPolyline {
+            path: view.monthNeeds.map(function(v, i) {
+              return Qt.point((i + 0.5) * chart.colW, chart.plotH - chart.plotH * Math.max(0, v) / view.chartMax)
+            })
+          }
+        }
+      }
+    }
+
+    Text {
+      visible: view.avgTarget > 0
+      width: parent.width
+      wrapMode: Text.WordWrap
+      textFormat: Text.PlainText
+      text: "- - an average month, " + view.money(view.avgTarget)
+            + (view.showNeeds ? "   ── each month's target, from what was left of the year" : "")
+      color: view.panel.faint
+      font.family: view.panel.font
+      font.pixelSize: Style.font.caption
     }
   }
 

@@ -360,15 +360,18 @@ function workingDaysBetween(from, to, workDays, holidayWeeks) {
   return n
 }
 
-// The income target for month `mkey`. A year target is spread over the
-// months by their work days after holidays, so a month with two weeks off
-// asks less. Without one, the fixed monthly target applies.
+// The income target for month `mkey`. With a year target, what is still
+// to earn at the start of the month (the year target minus the year's
+// income before it) is spread over the rest of the year by work days after
+// holidays: a month with two weeks off asks less, and a month after a good
+// one asks less too. Without a year target, the fixed monthly target applies.
 function monthTarget(data, mkey) {
   var year = Number(data.targets.year) || 0
   if (year <= 0) return Number(data.targets.month) || 0
   var s = data.settings, y = yearRange(mkey.slice(0, 4)), m = monthRange(mkey)
-  var total = workingDaysBetween(y[0], y[1], s.workDays, s.holidayWeeks)
-  return total > 0 ? year * workingDaysBetween(m[0], m[1], s.workDays, s.holidayWeeks) / total : 0
+  var earned = m[0] > y[0] ? totals(data, y[0], addDays(m[0], -1)).income : 0
+  var rest = workingDaysBetween(m[0], y[1], s.workDays, s.holidayWeeks)
+  return rest > 0 ? Math.max(0, year - earned) * workingDaysBetween(m[0], m[1], s.workDays, s.holidayWeeks) / rest : 0
 }
 
 // Where the period ends up at the current rate. Of `today`, the share
