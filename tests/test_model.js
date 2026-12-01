@@ -360,7 +360,7 @@ test("current and past meetings", () => {
   assert.equal(Model.pastMeetings(d, events, now, "p1").length, 3);
 });
 
-test("a call books on the meeting it overlapped most", () => {
+test("a call suggests the meeting it overlapped most, and asks when there are more", () => {
   const d = sample();
   const events = [
     meeting("cct_20261028", "2026-10-28", 13, 60, { title: "CCT meeting", recurring: true, seriesId: "s1" }),
@@ -378,9 +378,15 @@ test("a call books on the meeting it overlapped most", () => {
 
   d.calendar.links.s1 = "p1";
   c = Model.callOutcome(d, events, from, to, "p3");
+  // Linked, but the check-in overlapped too: suggested, not booked on a guess.
+  assert.deepEqual([c.projectId, c.clear], ["p1", false]);
+  assert.deepEqual(c.meetings.map(m => m.uid), ["cct_20261028", "quick"]);
+  assert.equal(c.meetings[1].line, "Meeting: Advice check-in (13:02–13:49)");
+  // The linked meeting alone: booked without asking.
+  c = Model.callOutcome(d, [events[0]], from, to, "p3");
   assert.deepEqual([c.projectId, c.clear], ["p1", true]);
   d.calendar.decided.cct_20261028 = "confirmed";
-  assert.equal(Model.callOutcome(d, events, from, to, "p3").clear, false, "already booked: ask");
+  assert.equal(Model.callOutcome(d, [events[0]], from, to, "p3").clear, false, "already booked: ask");
 
   // Ad hoc: no meeting at all.
   c = Model.callOutcome(d, events, at("2026-10-28", 16), at("2026-10-28", 16, 20), "p3");

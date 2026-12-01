@@ -169,6 +169,12 @@ alone isn't one. Then:
   for 0:47. Which project?", preset to the project named in the meeting's
   title or the bar's project, with a note such as `Meeting: CCT meeting
   (13:02–13:49)`. Enter books it, Esc skips it.
+- **During overlapping meetings** the call is never booked on a guess: no
+  timer starts, and when it ends the panel asks which meeting it was, the
+  one it overlapped most preset. Picking a meeting sets its project and
+  note; "None of these" keeps the project you choose. If another meeting
+  turns up during a call the timer runs for, the timer is dropped and the
+  call asked about the same way.
 - **A running timer is left alone**: it books the call's time already.
 
 Only calls that start on a work day, within work hours (Admin → Settings,

@@ -326,12 +326,14 @@ Item {
   function beginCall(from) {
     callStartedTimer = false
     if (timer || !db.settings.autoBookCalls) return
-    var linked = Model.currentMeetings(db, events, Date.now() + 5 * 60000, fallbackProjectId)
-      .filter(function(m) { return m.linked })
-    if (linked.length !== 1) return
-    var m = linked[0]
+    // Only when it can only be that meeting: with overlapping ones, the
+    // call is asked about when it ends.
+    var current = Model.currentMeetings(db, events, Date.now() + 5 * 60000, fallbackProjectId)
+    if (current.length !== 1 || !current[0].linked) return
+    var m = current[0]
     startTimer(m.projectId, Math.min(from, Date.now()), function(d) {
       d.timer.call = true
+      d.timer.meetingUid = m.uid
       if (m.seriesId) d.timer.seriesId = m.seriesId
       d.calendar.decided[m.uid] = "confirmed"
     })
@@ -343,8 +345,19 @@ Item {
     // The call's own timer: stop it at the call's end.
     if (timer && timer.call) {
       callStartedTimer = false
+      var during = Model.meetingsDuring(events, from, to, db)
+      // Another meeting turned up during the call: drop the timer and ask
+      // which meeting it was.
+      if (during.length > 1) {
+        mutate(function(d) {
+          if (d.timer.meetingUid) delete d.calendar.decided[d.timer.meetingUid]
+          d.timer = null
+        })
+        askCall(Model.callOutcome(db, events, from, to, fallbackProjectId), length)
+        return
+      }
       var p = timerProject
-      var m = Model.meetingsDuring(events, from, to, db)[0]
+      var m = during[0]
       var booked = 0
       mutate(function(d) {
         var day = Model.dateKey(new Date(d.timer.startedAt))
@@ -366,8 +379,15 @@ Item {
              "Booked " + Model.fmtHours(c.minutes) + " on " + projectLabel(Model.byId(db.projects, c.projectId)))
       return
     }
+    askCall(c, length)
+  }
+
+  function askCall(c, length) {
+    if (!c) return
     callPrompt = c
-    notify("You were in " + what + " for " + length, "Open On the Clock to book it")
+    notify("You were in " + (c.meetings.length > 1 ? "a call during " + c.meetings.length + " meetings"
+                             : c.meeting ? c.meeting.title : "a meeting") + " for " + length,
+           "Open On the Clock to book it")
     openPanel()
   }
 

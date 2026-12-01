@@ -15,6 +15,24 @@ Rectangle {
 
   readonly property var call: service ? service.callPrompt : null
   property string projectId: ""
+  // With overlapping meetings, the one you were in ("" for none of them).
+  property string meetingUid: ""
+  readonly property var meetings: call && call.meetings ? call.meetings : []
+  readonly property var meetingOptions: meetings.map(function(m) {
+    return { value: m.uid, label: m.title + " · " + Qt.formatTime(new Date(m.start), "HH:mm") + "–" + Qt.formatTime(new Date(m.end), "HH:mm") }
+  }).concat([{ value: "", label: "None of these" }])
+
+  function chosenMeeting() {
+    for (var i = 0; i < meetings.length; i++) if (meetings[i].uid === meetingUid) return meetings[i]
+    return null
+  }
+
+  function pickMeeting(uid) {
+    meetingUid = uid
+    var m = chosenMeeting()
+    if (m) projectId = m.projectId
+    noteField.text = m ? m.line : "Meeting (" + Qt.formatTime(new Date(call.from), "HH:mm") + "–" + Qt.formatTime(new Date(call.to), "HH:mm") + ")"
+  }
 
   readonly property var options: (service ? service.activeProjects : []).map(function(p) {
     return { value: p.id, label: prompt.service.projectLabel(p) }
@@ -24,7 +42,7 @@ Rectangle {
   readonly property Item input: noteField
 
   function book() {
-    service.bookCall(call, projectId, noteField.text)
+    service.bookCall(meetings.length > 1 ? Object.assign({}, call, { meeting: chosenMeeting() }) : call, projectId, noteField.text)
     panel.focusGrid()
   }
 
@@ -41,6 +59,7 @@ Rectangle {
   onCallChanged: {
     if (!call) return
     projectId = call.projectId
+    meetingUid = call.meeting ? call.meeting.uid : ""
     noteField.text = call.line
     Qt.callLater(function() { noteField.forceActiveFocus() })
   }
@@ -56,13 +75,26 @@ Rectangle {
       width: parent.width
       wrapMode: Text.WordWrap
       textFormat: Text.PlainText
-      text: !prompt.call ? "" : "You were in " + (prompt.call.meeting ? prompt.call.meeting.title : "a meeting") + " for "
+      text: !prompt.call ? "" : (prompt.meetings.length > 1 ? "You were in a call for " : "You were in " + (prompt.call.meeting ? prompt.call.meeting.title : "a meeting") + " for ")
             + Model.fmtHours(Math.round((prompt.call.to - prompt.call.from) / 60000)) + " · "
-            + Qt.formatDate(Model.parseKey(prompt.call.day), "ddd d MMM") + ". Which project?"
+            + Qt.formatDate(Model.parseKey(prompt.call.day), "ddd d MMM")
+            + (prompt.meetings.length > 1 ? ", during " + prompt.meetings.length + " meetings. Which one was it?" : ". Which project?")
       color: prompt.panel.fg
       font.family: prompt.panel.font
       font.pixelSize: Style.font.body
       font.bold: true
+    }
+
+    PickList {
+      id: meetingPicker
+      visible: prompt.meetings.length > 1
+      width: Math.min(content.width, Style.space(420))
+      showLabel: false
+      fontFamily: prompt.panel.font
+      options: prompt.meetingOptions
+      value: prompt.meetingUid
+      onChanged: function(v) { prompt.pickMeeting(v) }
+      Connections { target: prompt.panel; function onScrolled() { meetingPicker.close() } }
     }
 
     PickList {

@@ -257,6 +257,72 @@ TestCase {
     compare(s.callPrompt, null)
   }
 
+  // Overlapping meetings: the call is never booked on a guess. It asks,
+  // with the meetings to choose from, the one with the most overlap first.
+  function test_aCallDuringOverlappingMeetingsAsks() {
+    const a = meeting("m1", "CCT meeting", -60, 0)
+    a.recurring = true; a.seriesId = "s1"
+    const b = meeting("m2", "Customer call", -40, -10)
+    Fs.write(calendarPath, JSON.stringify({ events: [b, a] }))
+    const s = start(withNext({ calendar: { links: { s1: "p3" }, decided: {} }, settings: { lastProjectId: "p1" } }))
+    tryVerify(() => s.calendarAvailable)
+    const from = Date.now() - 58 * 60000
+    s.finishCall(from, Date.now() - 2 * 60000)
+    const day = Qt.formatDate(new Date(from), "yyyy-MM-dd")
+    compare(saved().entries[day], undefined, "booked on a guess")
+    verify(s.callPrompt)
+    compare(s.callPrompt.meetings.map(m => m.uid), ["m1", "m2"])
+    compare(s.callPrompt.meeting.uid, "m1")
+    compare(s.callPrompt.projectId, "p3")
+    // You were in the other one.
+    const c = Object.assign({}, s.callPrompt, { meeting: s.callPrompt.meetings[1] })
+    s.bookCall(c, "p1", c.meeting.line)
+    compare(saved().entries[day].p1, 60)
+    verify(saved().notes[day].p1[0].indexOf("Meeting: Customer call (") === 0)
+    compare(saved().calendar.decided.m2, "confirmed")
+    compare(saved().calendar.decided.m1, undefined)
+  }
+
+  // A linked meeting with another one at the same time: no timer starts,
+  // the call is asked about when it ends.
+  function test_overlappingMeetingsStartNoTimer() {
+    const a = meeting("m1", "CCT meeting", -30, 30)
+    a.recurring = true; a.seriesId = "s1"
+    const b = meeting("m2", "Customer call", -20, 20)
+    Fs.write(calendarPath, JSON.stringify({ events: [a, b] }))
+    const s = start(withNext({ calendar: { links: { s1: "p3" }, decided: {} } }))
+    tryVerify(() => s.calendarAvailable)
+    const t0 = Date.now() - 18 * 60000
+    s.onAirEvent("start", "camera", "LibreWolf", sec(t0), "")
+    compare(saved().timer, null)
+    s.onAirEvent("stop", "camera", "LibreWolf", sec(t0), sec(Date.now()))
+    verify(s.callPrompt)
+    compare(s.callPrompt.meetings.length, 2)
+  }
+
+  // A meeting that starts during a call the timer runs for: the timer is
+  // dropped and the call asked about, not booked on the first meeting.
+  function test_aMeetingDuringATimedCallMakesItAsk() {
+    const a = meeting("m1", "CCT meeting", -30, 15)
+    a.recurring = true; a.seriesId = "s1"
+    Fs.write(calendarPath, JSON.stringify({ events: [a] }))
+    const s = start(withNext({ calendar: { links: { s1: "p3" }, decided: {} } }))
+    tryVerify(() => s.calendarAvailable)
+    const t0 = Date.now() - 28 * 60000
+    s.onAirEvent("start", "mic", "LibreWolf", sec(t0), "")
+    compare(saved().timer.projectId, "p3")
+    compare(saved().timer.meetingUid, "m1")
+    // A second meeting shows up in the calendar, during the call.
+    s.events = [a, meeting("m2", "Customer call", -15, 10)]
+    s.onAirEvent("stop", "mic", "LibreWolf", sec(t0), sec(Date.now()))
+    compare(saved().timer, null)
+    const day = Qt.formatDate(new Date(t0), "yyyy-MM-dd")
+    compare(saved().entries[day], undefined, "booked on a guess")
+    compare(saved().calendar.decided.m1, undefined)
+    verify(s.callPrompt)
+    compare(s.callPrompt.meetings.map(m => m.uid).sort(), ["m1", "m2"])
+  }
+
   // An ad-hoc call asks for the project, preset to the bar's.
   function test_adHocCallAsksForTheProject() {
     const s = start(withNext({ settings: { lastProjectId: "p1" } }))

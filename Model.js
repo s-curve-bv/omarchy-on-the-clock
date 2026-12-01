@@ -11,8 +11,8 @@
 //   targets:   { month, year }                      income, excl. VAT; with a year
 //                                                   target, months are derived from it
 //   timer:     null | { projectId, startedAt, idleFrom, pendingIdle: {from, to},
-//                       call, seriesId }             call: started by a call, which stops it;
-//                                                   seriesId: the recurring meeting it times
+//                       call, meetingUid, seriesId } call: started by a call, which stops it;
+//                                                   meetingUid/seriesId: the meeting it times
 //   calendar:  { links: { seriesId: projectId }, ignored: { seriesId: true },   not work
 //                decided: { uid: "confirmed" | "dismissed" | "timer" } }   timer: the timer covered it
 //   settings:  { currency, idleMinutes, workDays: [1..5], calendarCache,
@@ -599,19 +599,28 @@ function callOutcome(data, events, fromMs, toMs, fallbackId) {
   if (minutes <= 0) return null
   var t = data.timer
   if (t && toMs - Math.max(fromMs, t.startedAt) >= (toMs - fromMs) / 2) return null
-  var best = null, bestOverlap = 0
+  // Every meeting the call overlapped, the one with the most overlap first.
+  var found = []
   for (var i = 0; i < (events || []).length; i++) {
     var e = events[i]
     if (!meetingEvent(data, e)) continue
     var overlap = Math.min(toMs, Date.parse(e.end)) - Math.max(fromMs, Date.parse(e.start))
-    if (overlap > bestOverlap) { best = e; bestOverlap = overlap }
+    if (overlap > 0) found.push({ e: e, overlap: overlap })
   }
-  var m = best ? meetingRow(data, best, fallbackId) : null
+  found.sort(function(a, b) { return b.overlap - a.overlap || Date.parse(a.e.start) - Date.parse(b.e.start) })
+  var span = " (" + hhmm(fromMs) + "–" + hhmm(toMs) + ")"
+  var meetings = found.map(function(f) {
+    var row = meetingRow(data, f.e, fallbackId)
+    row.line = "Meeting: " + row.title + span
+    return row
+  })
+  var m = meetings.length ? meetings[0] : null
   return {
     day: dateKey(new Date(fromMs)), from: fromMs, to: toMs, minutes: minutes,
-    meeting: m, projectId: m ? m.projectId : (fallbackId || ""),
-    clear: !!(m && m.linked && !m.decided),
-    line: (m ? "Meeting: " + m.title : "Meeting") + " (" + hhmm(fromMs) + "–" + hhmm(toMs) + ")"
+    meeting: m, meetings: meetings, projectId: m ? m.projectId : (fallbackId || ""),
+    // Booked without asking only when it can only have been that meeting.
+    clear: meetings.length === 1 && m.linked && !m.decided,
+    line: m ? m.line : "Meeting" + span
   }
 }
 
