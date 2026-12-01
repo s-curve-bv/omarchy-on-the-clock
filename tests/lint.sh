@@ -2,7 +2,8 @@
 # Lints all QML against the real Omarchy shell (qs.Ui, qs.Commons) and
 # Quickshell modules. Omarchy's style objects (Style.spacing, Style.font)
 # and Loader items are untyped, so lookups on them are reported as missing
-# on QObject; those are the only warnings allowed through.
+# on QObject; those are allowed through. So is Qt 6.12.1's note that a var
+# in a block is hoisted to the function: that is plain JavaScript.
 #   tests/lint.sh [omarchy-shell-dir] [extra import dirs...]
 # CI has no Quickshell installed and passes tests/qml/fakes as extra import;
 # with extra imports the installed Quickshell is hidden, so a local run
@@ -30,7 +31,8 @@ fi
 
 out=$("$qmllint" "${extra[@]}" -I "$root" "$here"/*.qml 2>&1 || true)
 problems=$(grep -E "^(Warning|Error):" <<<"$out" \
-  | grep -vE "not found on type (\"QObject\"|.* with type QObject) \[missing-property\]" || true)
+  | grep -vE "not found on type (\"QObject\"|.* with type QObject) \[missing-property\]" \
+  | grep -vE "var declaration in block scope is hoisted to function scope" || true)
 
 if [[ -n $problems ]]; then
   echo "$problems"
