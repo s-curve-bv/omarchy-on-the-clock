@@ -10,7 +10,7 @@
 //   notes:     { "YYYY-MM-DD": { projectId: ["what was done", ...] } }
 //   targets:   { month, year }                      income, excl. VAT; with a year
 //                                                   target, months are derived from it
-//   timer:     null | { projectId, startedAt, idleFrom, pendingIdle: {from, to},
+//   timer:     null | { projectId, startedAt, idleFrom, pendingIdle: {from, to, away},
 //                       call, meetingUid, seriesId } call: started by a call, which stops it;
 //                                                   meetingUid/seriesId: the meeting it times
 //   calendar:  { links: { seriesId: projectId }, ignored: { seriesId: true },   not work
@@ -390,6 +390,21 @@ function pace(actual, target, from, to, today, workDays, holidayWeeks, todayDone
   return { projected: projected, total: total, elapsed: elapsed, remaining: remaining, neededPerDay: neededPerDay, started: true, done: false }
 }
 
+// Milliseconds of [from, to) that none of `busy` ([{ start, end }], in
+// ms) covers: time away from the keyboard that wasn't spent in a meeting.
+function uncoveredMs(from, to, busy) {
+  var spans = (busy || [])
+    .map(function(b) { return [Math.max(from, b.start), Math.min(to, b.end)] })
+    .filter(function(b) { return b[1] > b[0] })
+    .sort(function(a, b) { return a[0] - b[0] })
+  var covered = 0, reach = from
+  for (var i = 0; i < spans.length; i++) {
+    var start = Math.max(spans[i][0], reach)
+    if (spans[i][1] > start) { covered += spans[i][1] - start; reach = spans[i][1] }
+  }
+  return Math.max(0, to - from - covered)
+}
+
 function timerElapsedMinutes(timer, nowMs) {
   if (!timer) return 0
   return Math.max(0, (nowMs - timer.startedAt) / 60000)
@@ -652,7 +667,7 @@ if (typeof module !== "undefined") {
     addMinutes: addMinutes, totals: totals, budgetUsage: budgetUsage, isWorkDay: isWorkDay,
     workDaysBetween: workDaysBetween, workShare: workShare, clockMinutes: clockMinutes,
     workHours: workHours, isWorkTime: isWorkTime, workDayDone: workDayDone,
-    workingDaysBetween: workingDaysBetween, monthTarget: monthTarget, pace: pace, timerElapsedMinutes: timerElapsedMinutes,
+    workingDaysBetween: workingDaysBetween, monthTarget: monthTarget, pace: pace, timerElapsedMinutes: timerElapsedMinutes, uncoveredMs: uncoveredMs,
     stopTimer: stopTimer, recurringSeries: recurringSeries, suggestions: suggestions,
     pruneDecided: pruneDecided, askSince: askSince, guessProject: guessProject,
     meetingProject: meetingProject, currentMeetings: currentMeetings, pastMeetings: pastMeetings,

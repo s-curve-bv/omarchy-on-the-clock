@@ -208,12 +208,13 @@ Item {
     mutate(function(d) { if (d.timer) delete d.timer.pendingIdle })
   }
 
-  // Shift the start forward by the idle stretch, as if the clock had paused.
+  // Shift the start forward by the time away, as if the clock had paused.
   function discardIdle() {
     mutate(function(d) {
       var t = d.timer
       if (!t || !t.pendingIdle) return
-      t.startedAt += Math.max(0, t.pendingIdle.to - t.pendingIdle.from)
+      var p = t.pendingIdle
+      t.startedAt += Math.max(0, p.away !== undefined ? p.away : p.to - p.from)
       delete t.pendingIdle
     })
   }
@@ -234,18 +235,23 @@ Item {
   }
 
   // Turns a recorded idle start into a question. Also runs after a shell
-  // restart, when the return from idle was never observed.
+  // restart, when the return from idle was never observed. Time in a
+  // meeting or a call isn't away: listening needs no keyboard. Only what's
+  // left of the stretch is asked about, and only from a minute on.
   function resolveIdle() {
     if (!timer || !timer.idleFrom) return
     var from = timer.idleFrom
     var to = Date.now()
+    var busy = Model.meetingsDuring(events, from, to, db)
+    for (var k in sessions) busy.push({ start: sessions[k].start, end: sessions[k].end || to })
+    var away = Model.uncoveredMs(from, to, busy)
     mutate(function(d) {
       if (!d.timer) return
       delete d.timer.idleFrom
-      if (to - from >= 60000) d.timer.pendingIdle = { from: from, to: to }
+      if (away >= 60000) d.timer.pendingIdle = { from: from, to: to, away: away }
     })
-    if (to - from >= 60000)
-      notify("Away for " + Model.fmtHours((to - from) / 60000) + " while the timer ran", "Open Hours to keep or discard that time")
+    if (away >= 60000)
+      notify("Away for " + Model.fmtHours(away / 60000) + " while the timer ran", "Open On the Clock to keep or discard that time")
   }
 
   // ---- Calendar ----

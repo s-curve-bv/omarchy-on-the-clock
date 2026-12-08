@@ -325,7 +325,8 @@ Panel {
                 readonly property var idle: root.service ? root.service.pendingIdle : null
                 text: idle
                       ? "You were away " + Qt.formatTime(new Date(idle.from), "HH:mm") + " – " + Qt.formatTime(new Date(idle.to), "HH:mm")
-                        + " (" + Model.fmtHours((idle.to - idle.from) / 60000) + ") while the timer ran."
+                        + " (" + Model.fmtHours((idle.away !== undefined ? idle.away : idle.to - idle.from) / 60000)
+                        + (idle.away !== undefined && idle.away < idle.to - idle.from ? " outside meetings" : "") + ") while the timer ran."
                       : ""
                 color: root.fg
                 font.family: root.font

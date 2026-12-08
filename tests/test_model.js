@@ -463,3 +463,14 @@ test("meetings during a stretch of time", () => {
 test("unknown fields survive a load", () => {
   assert.deepEqual(Model.parse('{"future": {"x": 1}}').future, { x: 1 });
 });
+
+test("time away leaves meetings out", () => {
+  const m = 60000;
+  assert.equal(Model.uncoveredMs(0, 40 * m, []), 40 * m);
+  // Fully in a meeting: nothing away.
+  assert.equal(Model.uncoveredMs(10 * m, 20 * m, [{ start: 0, end: 30 * m }]), 0);
+  // Overlapping meeting and call count once; the rest is away.
+  assert.equal(Model.uncoveredMs(0, 40 * m, [{ start: 10 * m, end: 25 * m }, { start: 20 * m, end: 30 * m }]), 20 * m);
+  // Outside the stretch: ignored.
+  assert.equal(Model.uncoveredMs(0, 10 * m, [{ start: 20 * m, end: 30 * m }]), 10 * m);
+});

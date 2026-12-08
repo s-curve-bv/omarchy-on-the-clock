@@ -122,6 +122,9 @@ the hours.
 
 While a timer runs, no keyboard or mouse input for 10 minutes (configurable)
 triggers a notification and a prompt to keep or discard that idle time.
+Time in a calendar meeting or a call (with On Air) doesn't count as away:
+only what's left is asked about, and a stretch spent listening in a
+meeting asks nothing.
 
 Income is hours × the project's current rate, so changing a rate also changes
 past months.

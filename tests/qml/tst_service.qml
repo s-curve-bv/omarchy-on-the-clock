@@ -323,6 +323,44 @@ TestCase {
     compare(s.callPrompt.meetings.map(m => m.uid).sort(), ["m1", "m2"])
   }
 
+  // Listening in a meeting is not being away: no question about it.
+  function test_idleDuringAMeetingIsNotAway() {
+    Fs.write(calendarPath, JSON.stringify({ events: [meeting("m1", "Planning", -30, 30)] }))
+    const startedAt = Date.now() - 40 * 60000
+    const s = start(withNext({ timer: { projectId: "p1", startedAt: startedAt } }))
+    tryVerify(() => s.calendarAvailable)
+    s.mutate(d => { d.timer.idleFrom = Date.now() - 20 * 60000 })
+    s.resolveIdle()
+    compare(saved().timer.pendingIdle, undefined)
+    compare(saved().timer.idleFrom, undefined)
+    compare(saved().timer.startedAt, startedAt)
+  }
+
+  // Partly in a meeting: only the time outside it is asked about, and
+  // discarding takes only that off.
+  function test_idleAsksOnlyAboutTimeOutsideMeetings() {
+    Fs.write(calendarPath, JSON.stringify({ events: [meeting("m1", "Planning", -10, 30)] }))
+    const startedAt = Date.now() - 60 * 60000
+    const s = start(withNext({ timer: { projectId: "p1", startedAt: startedAt } }))
+    tryVerify(() => s.calendarAvailable)
+    s.mutate(d => { d.timer.idleFrom = Date.now() - 30 * 60000 })
+    s.resolveIdle()
+    const away = saved().timer.pendingIdle.away
+    verify(Math.abs(away - 20 * 60000) < 2000, "away " + away)
+    s.discardIdle()
+    compare(saved().timer.startedAt, startedAt + away)
+  }
+
+  // A call from On Air counts as busy too, also without a calendar event.
+  function test_idleDuringACallIsNotAway() {
+    const s = start(withNext({ timer: { projectId: "p1", startedAt: Date.now() - 40 * 60000 } }))
+    compare(s.onAirEvent("start", "mic", "zoom", sec(Date.now() - 25 * 60000), ""), "in a call")
+    s.mutate(d => { d.timer.idleFrom = Date.now() - 20 * 60000 })
+    s.resolveIdle()
+    compare(saved().timer.idleFrom, undefined)
+    compare(saved().timer.pendingIdle, undefined)
+  }
+
   // An ad-hoc call asks for the project, preset to the bar's.
   function test_adHocCallAsksForTheProject() {
     const s = start(withNext({ settings: { lastProjectId: "p1" } }))
