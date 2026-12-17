@@ -605,6 +605,11 @@ function pastMeetings(data, events, nowMs, fallbackId) {
 
 function hhmm(ms) { var d = new Date(ms); return pad(d.getHours()) + ":" + pad(d.getMinutes()) }
 
+// The note a booked meeting or call gets; `title` "" for an ad-hoc call.
+function meetingLine(title, fromMs, toMs) {
+  return (title ? "Meeting: " + title : "Meeting") + " (" + hhmm(fromMs) + "–" + hhmm(toMs) + ")"
+}
+
 // What a call from `fromMs` to `toMs` books, or null when there is nothing
 // to book: under 8 minutes, or a timer already ran for most of it.
 //   { day, from, to, minutes, meeting: meetingRow | null, projectId, clear, line }
@@ -623,10 +628,9 @@ function callOutcome(data, events, fromMs, toMs, fallbackId) {
     if (overlap > 0) found.push({ e: e, overlap: overlap })
   }
   found.sort(function(a, b) { return b.overlap - a.overlap || Date.parse(a.e.start) - Date.parse(b.e.start) })
-  var span = " (" + hhmm(fromMs) + "–" + hhmm(toMs) + ")"
   var meetings = found.map(function(f) {
     var row = meetingRow(data, f.e, fallbackId)
-    row.line = "Meeting: " + row.title + span
+    row.line = meetingLine(row.title, fromMs, toMs)
     return row
   })
   var m = meetings.length ? meetings[0] : null
@@ -635,7 +639,7 @@ function callOutcome(data, events, fromMs, toMs, fallbackId) {
     meeting: m, meetings: meetings, projectId: m ? m.projectId : (fallbackId || ""),
     // Booked without asking only when it can only have been that meeting.
     clear: meetings.length === 1 && m.linked && !m.decided,
-    line: m ? m.line : "Meeting" + span
+    line: m ? m.line : meetingLine("", fromMs, toMs)
   }
 }
 
@@ -671,6 +675,6 @@ if (typeof module !== "undefined") {
     stopTimer: stopTimer, recurringSeries: recurringSeries, suggestions: suggestions,
     pruneDecided: pruneDecided, askSince: askSince, guessProject: guessProject,
     meetingProject: meetingProject, currentMeetings: currentMeetings, pastMeetings: pastMeetings,
-    callOutcome: callOutcome
+    callOutcome: callOutcome, meetingLine: meetingLine
   }
 }

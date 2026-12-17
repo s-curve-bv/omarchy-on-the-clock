@@ -70,7 +70,9 @@ Item {
   readonly property var series: Model.recurringSeries(events, calendarNow)
   // One-off meetings without a project in their title book on the bar's.
   readonly property string fallbackProjectId: selectedProject ? selectedProject.id : ""
+  // A meeting the call prompt is asking about isn't offered here as well.
   readonly property var suggestions: Model.suggestions(db, events, calendarNow, fallbackProjectId)
+    .filter(function(m) { return !root.inCallPrompt(m.uid) })
   readonly property var currentMeetings: Model.currentMeetings(db, events, calendarNow, fallbackProjectId)
   readonly property var pastMeetings: Model.pastMeetings(db, events, calendarNow, fallbackProjectId)
 
@@ -255,14 +257,18 @@ Item {
   }
 
   // ---- Calendar ----
-  // Book a meeting, on `projectId` when one was picked for it.
+  // Book a meeting, on `projectId` when one was picked for it, with its
+  // title as note. A call prompt about that meeting is answered by it too
+  // (the Calendar tab can book it while the prompt waits).
   function confirmSuggestion(s, projectId) {
     var pid = projectId || s.projectId
     if (!Model.byId(db.projects, pid)) return
     mutate(function(d) {
       Model.addMinutes(d, s.dateKey, pid, s.minutes)
+      Model.addNote(d, s.dateKey, pid, Model.meetingLine(s.title, s.start, s.end))
       d.calendar.decided[s.uid] = "confirmed"
     })
+    if (inCallPrompt(s.uid)) closeCallPrompt()
   }
 
   function dismissSuggestion(s) {
@@ -409,6 +415,10 @@ Item {
   }
 
   function closeCallPrompt() { callPrompt = null }
+
+  function inCallPrompt(uid) {
+    return !!callPrompt && callPrompt.meetings.some(function(m) { return m.uid === uid })
+  }
 
   // Projects picked for one-off meetings, until they are booked. Not saved.
   property var meetingPicks: ({})

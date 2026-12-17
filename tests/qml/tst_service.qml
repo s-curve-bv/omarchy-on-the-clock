@@ -226,8 +226,30 @@ TestCase {
     s.pickMeetingProject(m.uid, "p3")
     s.confirmSuggestion(m, s.meetingPicks[m.uid])
     compare(saved().entries[m.dateKey].p3, 60)
+    compare(saved().notes[m.dateKey].p3.length, 1)
+    verify(saved().notes[m.dateKey].p3[0].indexOf("Meeting: Talk (") === 0, "the meeting as note")
     compare(saved().calendar.decided.m1, "confirmed")
     compare(s.suggestions.length, 0)
+  }
+
+  // A one-off you were in a call for: only the call prompt asks about it,
+  // Week takes over when that is skipped, and booking it from the Calendar
+  // tab answers the prompt.
+  function test_aMeetingIsAskedAboutOnce() {
+    Fs.write(calendarPath, JSON.stringify({ events: [meeting("m1", "Talk", -40, -10)] }))
+    const s = start(withNext())
+    tryVerify(() => s.suggestions.length === 1)
+    const from = Date.now() - 39 * 60000, to = Date.now() - 11 * 60000
+    s.finishCall(from, to)
+    verify(s.callPrompt)
+    compare(s.suggestions.length, 0, "asked about twice")
+    s.closeCallPrompt()
+    compare(s.suggestions.length, 1)
+    s.finishCall(from, to)
+    s.confirmSuggestion(s.pastMeetings[0], "p3")
+    compare(s.callPrompt, null)
+    compare(s.suggestions.length, 0)
+    compare(saved().entries[s.pastMeetings[0].dateKey].p3, 30)
   }
 
   function test_didntHappenCanBeUndone() {
